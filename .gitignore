@@ -1,24 +1,92 @@
-# Logs
+# dependencies
+node_modules/
+
+# logs
 logs
 *.log
 npm-debug.log*
+pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
+# build output
+dist/
+dist-electron/
+release/
+out/
 
-# Editor directories and files
+# electron-builder
+*.blockmap
+*.exe
+*.dmg
+*.AppImage
+*.deb
+*.rpm
+*.snap
+*.zip
+*.7z
+*.tar.gz
+
+# vite
+.vite/
+
+# env files
+.env
+.env.*
+!.env.example
+
+# IDE
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
+*.swp
+*.swo
+
+# OS
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
+Thumbs.db
+
+# cache
+.cache/
+.eslintcache
+.parcel-cache/
+
+# TypeScript
+*.tsbuildinfo
+
+# coverage
+coverage/
+
+# temporary
+tmp/
+temp/
+
+# electron forge / electron vite
+resources/
+
+release/
+  *.AppImage
+  *.deb
+  *.rpm
+  *.snap
+  *.blockmap
+  builder-debug.yml
+  builder-effective-config.yaml
+
+  # Local tool/session folders
+  .agents/
+  .codex/
+
+  # Env files
+  .env
+  .env.*
+  !.env.example
+
+  Your .gitignore already has the important basics:
+
+  node_modules
+  dist
+  dist-electron
+  dist-ssr
+  *.local
+  *.log
