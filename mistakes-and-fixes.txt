@@ -1,0 +1,37 @@
+Mistakes found and how they were resolved
+
+1. App.tsx imported React and useMemo but did not use them.
+   Fix: Removed unused imports and kept only useEffect and useState.
+
+2. App.tsx used uppercase state variable names such as PORT, HostName, and AvailableDevices.
+   Fix: Renamed them to port, hostName, and availableDevices to match normal React state naming.
+
+3. App.tsx used any[] for discovered devices.
+   Fix: Added a Device type so each device has a known id, name, host, port, and addresses.
+
+4. App.tsx checked host.id, but the main process did not send an id field.
+   Fix: Added a stable id in electron/main.ts for every network service.
+
+5. App.tsx defined getAllDevices but never used it.
+   Fix: Removed the unused function and loaded devices directly inside the effect.
+
+6. The preload API exposed custom methods, but electron-env.d.ts typed window.ipcRenderer as the raw Electron IpcRenderer.
+   Fix: Replaced that type with a custom IpcRendererApi that includes getHostName, publishHost, getAllDevices, onServiceUp, and onServiceDown.
+
+7. preload.ts returned getAllDevices as Promise<void>, even though it returns a device list.
+   Fix: Changed it to Promise<NetworkDevice[]>.
+
+8. preload.ts registered listener wrapper functions but tried to remove the original callback later.
+   Fix: onServiceUp and onServiceDown now return unsubscribe functions that remove the exact listener that was registered.
+
+9. electron/main.ts imported createRequire and created require but never used it.
+   Fix: Removed the unused import and variable.
+
+10. electron/main.ts used the bonjour package without TypeScript declarations.
+    Fix: Added electron/bonjour.d.ts with the minimal types this app needs.
+
+11. electron/main.ts had unused IPC event parameters.
+    Fix: Removed the unused parameter where possible and renamed the required one to _event.
+
+12. electron/main.ts returned an unknown error object as the response name.
+    Fix: Converted errors to a readable string before returning them.

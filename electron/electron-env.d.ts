@@ -21,8 +21,33 @@ declare namespace NodeJS {
   }
 }
 
-// Used in Renderer process, expose in `preload.ts`
+type NetworkDevice = {
+  id: string
+  name: string
+  host: string
+  port: number
+  addresses: string[]
+}
+
+type PublishResponse = {
+  success: boolean
+  name: string
+  port: number
+}
+
+type IpcRendererApi = {
+  on: import('electron').IpcRenderer['on']
+  off: import('electron').IpcRenderer['off']
+  send: import('electron').IpcRenderer['send']
+  invoke: import('electron').IpcRenderer['invoke']
+  getHostName(): Promise<string>
+  publishHost(port: number, name: string): Promise<PublishResponse>
+  getAllDevices(): Promise<NetworkDevice[]>
+  onServiceUp(callback: (device: NetworkDevice) => void): () => void
+  onServiceDown(callback: (device: NetworkDevice) => void): () => void
+}
+
+// Used in Renderer process, exposed in `preload.ts`
 interface Window {
-  ipcRenderer: import('electron').IpcRenderer,
-  
+  ipcRenderer: IpcRendererApi
 }

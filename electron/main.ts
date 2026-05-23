@@ -1,15 +1,32 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import os from 'os'
 import windowStateKeeper from 'electron-window-state';
 import bonjour from 'bonjour';
+import type { BonjourService, PublishedBonjourService } from 'bonjour';
 
-const require = createRequire(import.meta.url)
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const bj = bonjour();
-let currentService: any = null;
+let currentService: PublishedBonjourService | null = null;
+
+type NetworkDevice = {
+  id: string
+  name: string
+  host: string
+  port: number
+  addresses: string[]
+}
+
+function mapServiceToDevice(service: BonjourService): NetworkDevice {
+  return {
+    id: `${service.name}-${service.host}-${service.port}`,
+    name: service.name,
+    host: service.host,
+    port: service.port,
+    addresses: service.addresses,
+  }
+}
 
 
 
@@ -74,6 +91,26 @@ app.on('activate', () => {
 
 
 
+//bonjour send signals
+
+const browser = bj.find({ type: 'http' });
+
+browser.on('up', (service) => {
+  console.log('Service up:', service);
+  win?.webContents.send('service-up', mapServiceToDevice(service));
+});
+
+browser.on('down', (service) => {
+  console.log('Service down:', service);
+  win?.webContents.send('service-down', mapServiceToDevice(service));
+});
+
+
+
+
+
+
+
 app.whenReady().then(() => {
   createWindow();
 
@@ -82,47 +119,76 @@ app.whenReady().then(() => {
     return os.hostname();
   });
 
-  ipcMain.handle('publishHost', async (event, port: number, name: string) => {
-    if(currentService){
-      currentService.stop();
-      currentService = null;
-      await new Promise(resolve =>
-        setTimeout(resolve, 500)
-      );
+  ipcMain.handle(
+    'publishHost',
+    async (_event, port: number, name: string) => {
+      try {
+        if (currentService) {
+          currentService.stop();
+          currentService = null;
+
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+
+        const serviceName = `${name}-${Date.now()}`;
+
+        currentService = bj.publish({
+          name: serviceName,
+          type: 'http',
+          port,
+        });
+
+        await new Promise<void>((resolve, reject) => {
+          currentService!.on('up', () => resolve());
+          currentService!.on('error', reject);
+        });
+
+        return {
+          success: true,
+          name: serviceName,
+          port,
+        };
+      } catch (err) {
+        console.error(err);
+
+        return {
+          success: false,
+          name: err instanceof Error ? err.message : 'Unknown publish error',
+          port,
+        };
+      }
     }
+  );
 
-    currentService = bj.publish({
-      name: `${name}-${Date.now()}`,
-      type: 'electron-share',
-      port
-    });
-
-    return {
-      success: true,
-      name: currentService.name,
-      port
-    };
-  });
-
-
-  ipcMain.handle('getAllDevices', async (event) => {
-    return new Promise((resolve) => {
-      const devices:any[] = [];
+  ipcMain.handle('getAllDevices', async () => {
+    return new Promise<NetworkDevice[]>((resolve) => {
+      const devices: NetworkDevice[] = [];
       const browser = bj.find({
-        type: 'electron-share'
+        type: 'http'
       });
       browser.on('up', (service) => {
-        devices.push({
-          name: service.name,
-          host: service.host,
-          port: service.port,
-          addresses: service.addresses,
-        });
+        const device = mapServiceToDevice(service);
+
+        if (!devices.some((existingDevice) => existingDevice.id === device.id)) {
+          devices.push(device);
+        }
       });
+      browser.on('down', (service) => {
+        const device = mapServiceToDevice(service);
+        const index = devices.findIndex((existingDevice) => existingDevice.id === device.id);
+
+        if (index !== -1) {
+          devices.splice(index, 1);
+        }
+      })
       setTimeout(() => {
         browser.stop();
         resolve(devices);
       }, 3000);
     });
   });
-})
+
+
+
+
+});

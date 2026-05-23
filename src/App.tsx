@@ -1,4 +1,4 @@
-import React,{useState , useEffect, useMemo} from 'react';
+import { useEffect, useState } from 'react';
 
 type PublishResponse = {
   success: boolean
@@ -6,73 +6,91 @@ type PublishResponse = {
   port: number
 }
 
-const App = () => {
-  const [PORT, setPORT] = useState<number>(80);
-  const [HostName, setHostName] = useState<string>('');
-  const [AvailableDevices, setAvailableDevices] = useState<any[]>([]);
+type Device = {
+  id: string
+  name: string
+  host: string
+  port: number
+  addresses: string[]
+}
 
-  //port
+const App = () => {
+  const [port] = useState<number>(() => 5000 + Math.floor(Math.random() * 1000));
+  const [hostName, setHostName] = useState<string>('');
+  const [availableDevices, setAvailableDevices] = useState<Device[]>([]);
+  const [publishStatus, setPublishStatus] = useState<PublishResponse | null>(null);
 
   useEffect(() => {
-    const randomPort:number = (5000+Math.floor(Math.random()*1000));
-    setPORT(randomPort);
+    window.ipcRenderer.getHostName().then(setHostName);
   }, []);
 
-  //get hostname
+  useEffect(() => {
+    if (!hostName) return;
+
+    window.ipcRenderer
+      .publishHost(port, hostName)
+      .then(setPublishStatus)
+      .catch((error) => {
+        setPublishStatus({
+          success: false,
+          name: error instanceof Error ? error.message : 'Unknown publish error',
+          port,
+        });
+      });
+  }, [hostName, port]);
 
   useEffect(() => {
-    getHostName();
-  }, [PORT]);
-  
+    const unsubscribeServiceUp = window.ipcRenderer.onServiceUp((device) => {
+      setAvailableDevices((previousDevices) => {
+        const deviceExists = previousDevices.some((existingDevice) => existingDevice.id === device.id);
+        return deviceExists ? previousDevices : [...previousDevices, device];
+      });
+    });
 
-  //publish to network
+    const unsubscribeServiceDown = window.ipcRenderer.onServiceDown((device) => {
+      setAvailableDevices((previousDevices) =>
+        previousDevices.filter((existingDevice) => existingDevice.id !== device.id),
+      );
+    });
 
-  useEffect(() => {
-    if(!HostName) return;
-    publishNetwork();
-  }, [PORT, HostName]);
+    window.ipcRenderer.getAllDevices().then(setAvailableDevices);
 
-  //get published networks
-
-  useEffect(()=>{
-    getAllDevices();
-  },[]);
-
-  //react hooks 
-  
-
-
-  //
-
-  const getHostName = async():Promise<void>=>{
-    const hostName:string = await window.ipcRenderer.getHostName();
-    setHostName(hostName);
-  }
-
-  const publishNetwork = async (): Promise<PublishResponse> => {
-    const res = await window.ipcRenderer.publishHost(PORT, HostName);
-    console.log(res);
-    return res;
-  }
-
-  const getAllDevices = async():Promise<void>=>{
-    const res = await window.ipcRenderer.getAllDevices();
-    console.log(res);
-    setAvailableDevices(res);
-  }
+    return () => {
+      unsubscribeServiceUp();
+      unsubscribeServiceDown();
+    };
+  }, []);
 
   return (
-    <div className='bg-black h-screen text-white'>
-      App,
-      {PORT},
-      {HostName}
-      {
-       AvailableDevices.map((device, index) =>(
-        <div key={index}>
-          {device.name} - {device.port}
-        </div>
-      ))
-      }
+    <div className="min-h-screen bg-black p-6 text-white">
+      <h1 className="text-2xl font-semibold">File Sharing</h1>
+
+      <section className="mt-4 space-y-1">
+        <p>Port: {port}</p>
+        <p>Host: {hostName || 'Loading...'}</p>
+        <p>
+          Network publish:{' '}
+          {publishStatus ? (publishStatus.success ? 'Published' : `Failed: ${publishStatus.name}`) : 'Waiting...'}
+        </p>
+      </section>
+
+      <section className="mt-6">
+        <h2 className="text-lg font-medium">Available devices</h2>
+        {availableDevices.length === 0 ? (
+          <p className="mt-2 text-gray-400">No devices found.</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {availableDevices.map((device) => (
+              <li key={device.id} className="rounded border border-gray-700 p-3">
+                <div>{device.name}</div>
+                <div className="text-sm text-gray-400">
+                  {device.host}:{device.port}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }
