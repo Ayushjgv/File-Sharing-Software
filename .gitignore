@@ -64,29 +64,29 @@ temp/
 # electron forge / electron vite
 resources/
 
-release/
-  *.AppImage
-  *.deb
-  *.rpm
-  *.snap
-  *.blockmap
-  builder-debug.yml
-  builder-effective-config.yaml
+# release/
+#   *.AppImage
+#   *.deb
+#   *.rpm
+#   *.snap
+#   *.blockmap
+#   builder-debug.yml
+#   builder-effective-config.yaml
 
-  # Local tool/session folders
-  .agents/
-  .codex/
+#   # Local tool/session folders
+#   .agents/
+#   .codex/
 
-  # Env files
-  .env
-  .env.*
-  !.env.example
+#   # Env files
+#   .env
+#   .env.*
+#   !.env.example
 
-  Your .gitignore already has the important basics:
+#   Your .gitignore already has the important basics:
 
-  node_modules
-  dist
-  dist-electron
-  dist-ssr
-  *.local
-  *.log
+#   node_modules
+#   dist
+#   dist-electron
+#   dist-ssr
+#   *.local
+#   *.log
